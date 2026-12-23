@@ -28,8 +28,10 @@ jobs:
             if [ -z "${!n}" ]; then missing="$missing $n"; fi
           done
           if [ -n "$missing" ]; then
-            echo "::error::Add these GitHub secrets first (Settings > Secrets and variables > Actions):$missing"
-            exit 1
+            echo "::warning::Not published yet. Add these GitHub secrets (Settings > Secrets and variables > Actions):$missing. Building in test mode only to check the code."
+            echo "PUBLISH=false" >> "$GITHUB_ENV"
+          else
+            echo "PUBLISH=true" >> "$GITHUB_ENV"
           fi
 
       - uses: subosito/flutter-action@v2
@@ -73,6 +75,7 @@ jobs:
           fi
 
       - name: Publish to Firebase Hosting
+        if: env.PUBLISH == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -80,6 +83,7 @@ jobs:
           channelId: live
 
       - name: Show the link
+        if: env.PUBLISH == 'true'
         env:
           FB_PROJECT_ID: ${{ secrets.FB_PROJECT_ID }}
         run: |
