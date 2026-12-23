@@ -1,0 +1,19 @@
+# Voter data must never go into the repository. assets/data/voters.json is
+# an empty placeholder: test builds use made-up people.
+voters.json
+!assets/data/voters.json
+*.pdf
+tools/fb_config.json
+
+# Flutter / Android build output (generated in the GitHub build)
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+android/
+ios/
+test/
+pubspec.lock
+analysis_options.yaml
+*.iml
+.idea/

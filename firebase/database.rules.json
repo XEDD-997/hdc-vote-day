@@ -1,0 +1,45 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "allowed": {
+      ".read": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'admin'",
+      ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'admin'",
+      "$email": {
+        ".read": "auth != null && auth.token.email.toLowerCase().replace('.', ',') == $email",
+        ".validate": "newData.val() == 'admin' || newData.val() == 'volunteer'"
+      }
+    },
+
+    "requests": {
+      ".read": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'admin'",
+      ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'admin'",
+      "$email": {
+        ".write": "auth != null && auth.token.email.toLowerCase().replace('.', ',') == $email"
+      }
+    },
+
+    "voters": {
+      ".read": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'admin'"
+    },
+
+    "photos": {
+      ".read": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'admin'"
+    },
+
+    "meta": {
+      ".read": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'admin'"
+    },
+
+    "status": {
+      ".read": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      "$nid": {
+        ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists() && root.child('voters').child($nid).exists()"
+      }
+    }
+  }
+}
