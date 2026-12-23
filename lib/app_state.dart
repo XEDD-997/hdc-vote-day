@@ -245,12 +245,6 @@ class Stats {
         b.arrived++;
         if (st.pledged) s.pledgedArrived++;
         if (!st.voted) s.arrivedNotVoted++;
-        final at = st.arrivedAt ?? st.votedAt;
-        if (at != null) {
-          final h = DateTime.fromMillisecondsSinceEpoch(at).hour;
-          s.arrivalsByHour[h] = (s.arrivalsByHour[h] ?? 0) + 1;
-          events.add(Activity(v, st, ActivityKind.arrived, at));
-        }
       }
       if (st.voted) {
         s.voted++;

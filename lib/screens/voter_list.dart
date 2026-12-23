@@ -522,14 +522,6 @@ class VoterTile extends StatelessWidget {
         brand
       );
     }
-    if (s.arrived) {
-      return (
-        s.arrivedAt != null
-            ? 'Arrived at ${formatTime(s.arrivedAt)}'
-            : 'Arrived',
-        arrivedBlue
-      );
-    }
     if (s.pledged) return ('Pledged', goldInk);
     if (s.opposed) return ('Opposed', coral);
     return ('Undecided', faint);
@@ -539,7 +531,7 @@ class VoterTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = status;
     final (stageText, stageColor) = _stageLabel();
-    final edge = s.voted ? brand : (s.arrived ? arrivedBlue : null);
+    final edge = s.voted ? brand : null;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -766,48 +758,18 @@ class _Details extends StatelessWidget {
     );
   }
 
-  Future<void> _arrival(BuildContext context) async {
-    final repo = app.repo;
-    final nid = voter.nid;
-    if (!status.arrived) {
-      runAction(context, repo.setArrived(nid, true));
-      _snack(context, '${voter.name} arrived',
-          () => repo.setArrived(nid, false));
-      return;
-    }
-    final ok = await confirmDialog(
-      context,
-      title: 'Remove arrival?',
-      body: status.voted
-          ? 'This removes the arrival and the vote for ${voter.name}.'
-          : 'This removes the arrival time for ${voter.name}.',
-      ok: 'Remove',
-      danger: true,
-    );
-    if (ok && context.mounted) runAction(context, repo.setArrived(nid, false));
-  }
-
   Future<void> _vote(BuildContext context) async {
     final repo = app.repo;
     final nid = voter.nid;
     if (!status.voted) {
-      final alsoArrive = !status.arrived;
-      runAction(context, repo.setVoted(nid, true, markArrived: alsoArrive));
-      _snack(
-        context,
-        alsoArrive
-            ? '${voter.name} marked arrived and voted'
-            : '${voter.name} voted',
-        () => alsoArrive
-            ? repo.setArrived(nid, false)
-            : repo.setVoted(nid, false),
-      );
+      runAction(context, repo.setVoted(nid, true));
+      _snack(context, '${voter.name} voted', () => repo.setVoted(nid, false));
       return;
     }
     final ok = await confirmDialog(
       context,
       title: 'Remove vote?',
-      body: '${voter.name} stays marked as arrived.',
+      body: 'This removes the vote mark for ${voter.name}.',
       ok: 'Remove vote',
       danger: true,
     );
@@ -838,9 +800,6 @@ class _Details extends StatelessWidget {
       if (s.opposed && s.opposedBy != null)
         'Opposed, marked by ${s.opposedBy}'
             '${s.opposedAt != null ? ', ${formatDateTime(s.opposedAt)}' : ''}',
-      if (s.arrived && s.arrivedBy != null)
-        'Arrival marked by ${s.arrivedBy}'
-            '${s.arrivedAt != null ? ', ${formatDateTime(s.arrivedAt)}' : ''}',
       if (s.voted && s.votedBy != null)
         'Vote marked by ${s.votedBy}'
             '${s.votedAt != null ? ', ${formatDateTime(s.votedAt)}' : ''}',
@@ -861,34 +820,15 @@ class _Details extends StatelessWidget {
             onChanged: (next) => _setStance(context, next),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _StageButton(
-                  done: s.arrived || s.voted,
-                  color: arrivedBlue,
-                  onColor: Colors.white,
-                  icon: Icons.directions_walk_rounded,
-                  title: 'Arrived',
-                  todo: 'Mark arrived',
-                  doneText: formatTime(s.arrivedAt ?? s.votedAt),
-                  onTap: () => _arrival(context),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _StageButton(
-                  done: s.voted,
-                  color: brand,
-                  onColor: Colors.white,
-                  icon: Icons.how_to_vote_rounded,
-                  title: 'Voted',
-                  todo: 'Mark voted',
-                  doneText: formatTime(s.votedAt),
-                  onTap: () => _vote(context),
-                ),
-              ),
-            ],
+          _StageButton(
+            done: s.voted,
+            color: brand,
+            onColor: Colors.white,
+            icon: Icons.how_to_vote_rounded,
+            title: 'Voted',
+            todo: 'Mark voted',
+            doneText: formatTime(s.votedAt),
+            onTap: () => _vote(context),
           ),
           if (log.isNotEmpty) ...[
             const SizedBox(height: 10),

@@ -45,7 +45,7 @@ class DashboardScreen extends StatelessWidget {
                 caption: 'people still to vote',
                 percent: frac(s.total - s.voted, s.total),
                 color: goldInk,
-                onTap: () => app.openList(ListFilter.notArrived),
+                onTap: () => app.openList(ListFilter.notVoted),
               ),
             ),
           ],
@@ -56,20 +56,12 @@ class DashboardScreen extends StatelessWidget {
         Panel(
           children: [
             _ActionRow(
-              icon: Icons.directions_walk_rounded,
-              color: coral,
-              label: 'Pledged, not here yet',
-              hint: 'Call or arrange transport',
-              count: s.pledgedNotArrived,
-              onTap: () => app.openList(ListFilter.pledgedNotArrived),
-            ),
-            _ActionRow(
               icon: Icons.how_to_vote_rounded,
-              color: brand,
-              label: 'Here, not voted yet',
-              hint: 'Arrived but no vote marked',
-              count: s.arrivedNotVoted,
-              onTap: () => app.openList(ListFilter.arrivedNotVoted),
+              color: coral,
+              label: 'Pledged, not voted yet',
+              hint: 'Call to remind them',
+              count: s.pledged - s.pledgedVoted,
+              onTap: () => app.openList(ListFilter.pledgedNotVoted),
             ),
             _ActionRow(
               icon: Icons.call_rounded,
@@ -96,7 +88,7 @@ class DashboardScreen extends StatelessWidget {
           _BoxList(stats: s),
         ],
         SectionTitle('Through the day',
-            trailing: s.arrivalsByHour.isEmpty ? null : 'per hour'),
+            trailing: s.votesByHour.isEmpty ? null : 'per hour'),
         _HourChart(stats: s),
         const SectionTitle('Latest'),
         _Recent(app: app, stats: s),
@@ -105,7 +97,7 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-/// The ballot track: three bands that fill as people pledge, arrive and vote.
+/// The ballot track: two bands that fill as people pledge and vote.
 class _Hero extends StatelessWidget {
   const _Hero({required this.stats, required this.app});
   final Stats stats;
@@ -212,14 +204,6 @@ class _Hero extends StatelessWidget {
                   color: gold,
                   t: t,
                   onTap: () => app.openList(ListFilter.pledged),
-                ),
-                _Band(
-                  label: 'Arrived',
-                  value: s.arrived,
-                  total: s.total,
-                  color: const Color(0xFF8DBDFF),
-                  t: t,
-                  onTap: () => app.openList(ListFilter.arrived),
                 ),
                 _Band(
                   label: 'Voted',
@@ -519,11 +503,6 @@ class _BoxRow extends StatelessWidget {
               Positioned.fill(
                 child: Align(
                     alignment: Alignment.centerLeft,
-                    child: layer(b.arrived, arrivedBlue)),
-              ),
-              Positioned.fill(
-                child: Align(
-                    alignment: Alignment.centerLeft,
                     child: layer(b.voted, brand)),
               ),
             ],
@@ -535,7 +514,6 @@ class _BoxRow extends StatelessWidget {
           runSpacing: 4,
           children: [
             legend(gold, 'Pledged', b.pledged),
-            legend(arrivedBlue, 'Arrived', b.arrived),
             legend(brand, 'Voted', b.voted),
           ],
         ),
@@ -550,14 +528,13 @@ class _HourChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final arrivals = stats.arrivalsByHour;
     final votes = stats.votesByHour;
-    final hours = {...arrivals.keys, ...votes.keys}.toList()..sort();
+    final hours = votes.keys.toList()..sort();
     if (hours.isEmpty) {
       return const Panel(
         padding: EdgeInsets.all(20),
         children: [
-          Text('Arrivals and votes appear here hour by hour.',
+          Text('Votes appear here hour by hour.',
               style: TextStyle(fontFamily: fontFamily, color: muted)),
         ],
       );
@@ -565,7 +542,7 @@ class _HourChart extends StatelessWidget {
     final first = hours.first;
     final last = hours.last;
     var maxCount = 1;
-    for (final c in [...arrivals.values, ...votes.values]) {
+    for (final c in votes.values) {
       if (c > maxCount) maxCount = c;
     }
     const barArea = 110.0;
@@ -592,8 +569,6 @@ class _HourChart extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        bar(arrivals[h] ?? 0, arrivedBlue.withValues(alpha: 0.55)),
-                        const SizedBox(width: 2),
                         bar(votes[h] ?? 0, brand),
                       ],
                     ),
@@ -606,11 +581,9 @@ class _HourChart extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
+        const Row(
           children: [
-            _Key(color: arrivedBlue.withValues(alpha: 0.55), label: 'Arrived'),
-            const SizedBox(width: 16),
-            const _Key(color: brand, label: 'Voted'),
+            _Key(color: brand, label: 'Votes per hour'),
           ],
         ),
       ],
@@ -652,7 +625,7 @@ class _Recent extends StatelessWidget {
       return const Panel(
         padding: EdgeInsets.all(20),
         children: [
-          Text('Nobody has arrived yet.',
+          Text('No votes marked yet.',
               style: TextStyle(fontFamily: fontFamily, color: muted)),
         ],
       );
@@ -701,17 +674,7 @@ class _Recent extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Tag(
-                      label: items[i].kind == ActivityKind.voted
-                          ? 'Voted'
-                          : 'Arrived',
-                      bg: items[i].kind == ActivityKind.voted
-                          ? brandSoft
-                          : arrivedSoft,
-                      fg: items[i].kind == ActivityKind.voted
-                          ? brand
-                          : arrivedBlue,
-                    ),
+                    const Tag(label: 'Voted', bg: brandSoft, fg: brand),
                     const SizedBox(height: 4),
                     Text(formatTime(items[i].at),
                         style: numStyle(13, color: ink)),

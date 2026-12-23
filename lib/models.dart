@@ -240,12 +240,9 @@ enum ListFilter {
   opposed('Opposed'),
   notCalled('Not called yet'),
   called('Called'),
-  pledgedNotArrived('Pledged, not here yet'),
-  arrivedNotVoted('Arrived, not voted'),
-  arrived('Arrived'),
   voted('Voted'),
   pledgedNotVoted('Pledged, not voted'),
-  notArrived('Not arrived'),
+  notVoted('Not voted yet'),
   added('Added on the app');
 
   const ListFilter(this.label);
@@ -265,18 +262,12 @@ enum ListFilter {
         return v.phone.isNotEmpty && !s.called;
       case ListFilter.called:
         return s.called;
-      case ListFilter.pledgedNotArrived:
-        return s.pledged && !s.arrived && !s.voted;
-      case ListFilter.arrivedNotVoted:
-        return s.arrived && !s.voted;
-      case ListFilter.arrived:
-        return s.arrived || s.voted;
       case ListFilter.voted:
         return s.voted;
       case ListFilter.pledgedNotVoted:
         return s.pledged && !s.voted;
-      case ListFilter.notArrived:
-        return !s.arrived && !s.voted;
+      case ListFilter.notVoted:
+        return !s.voted;
       case ListFilter.added:
         return v.isAdded;
     }

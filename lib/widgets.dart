@@ -33,9 +33,6 @@ class VoterPhoto extends StatelessWidget {
     if (s != null && s.voted) {
       badge = brand;
       badgeIcon = Icons.how_to_vote_rounded;
-    } else if (s != null && s.arrived) {
-      badge = arrivedBlue;
-      badgeIcon = Icons.check_rounded;
     }
     return SizedBox(
       width: width,
@@ -91,7 +88,7 @@ class VoterPhoto extends StatelessWidget {
   }
 }
 
-/// Three short bars: pledged, arrived, voted. Lit bars show progress at a
+/// Two short bars: pledged and voted. Lit bars show progress at a
 /// glance without reading any text.
 class StageTrack extends StatelessWidget {
   const StageTrack({super.key, required this.status, this.width = 84});
@@ -101,13 +98,13 @@ class StageTrack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = status;
-    final lit = [s.pledged || s.opposed, s.arrived || s.voted, s.voted];
-    final colors = [s.opposed ? coral : gold, arrivedBlue, brand];
+    final lit = [s.pledged || s.opposed, s.voted];
+    final colors = [s.opposed ? coral : gold, brand];
     return SizedBox(
       width: width,
       child: Row(
         children: [
-          for (var i = 0; i < 3; i++) ...[
+          for (var i = 0; i < 2; i++) ...[
             if (i > 0) const SizedBox(width: 3),
             Expanded(
               child: AnimatedContainer(

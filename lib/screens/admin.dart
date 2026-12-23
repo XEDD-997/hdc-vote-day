@@ -198,17 +198,17 @@ class AdminScreen extends StatelessWidget {
             ListTile(
               enabled: !meta.locked,
               leading: const Icon(Icons.restart_alt_rounded, color: coral),
-              title: const Text('Clear practice arrivals and votes'),
+              title: const Text('Clear practice votes'),
               subtitle: const Text(
-                  'Removes every Arrived and Voted mark. Pledges, calls and '
-                  'staff codes stay.'),
+                  'Removes every Voted mark. Pledges, calls and staff codes '
+                  'stay.'),
               onTap: () async {
                 final ok = await confirmDialog(
                   context,
-                  title: 'Clear arrivals and votes?',
+                  title: 'Clear votes?',
                   body:
-                      'All ${app.stats.arrived} arrivals and ${app.stats.voted} '
-                      'votes will be removed for everyone. This cannot be undone.',
+                      'All ${app.stats.voted} votes will be removed for everyone. '
+                      'This cannot be undone.',
                   ok: 'Clear',
                   danger: true,
                 );
