@@ -262,15 +262,13 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
   }
 
   /// Someone already on the app with this phone number or staff code.
-  Voter? _existing() {
+  /// Someone already on the app with this phone number (some staff share a
+  /// number, so this only warns).
+  Voter? _samePhone() {
     final phone = _phone.text.trim();
-    final code = _code.text.trim().toLowerCase();
+    if (phone.isEmpty) return null;
     for (final v in widget.app.active) {
-      if (phone.isNotEmpty && (v.phone == phone || v.phone2 == phone)) return v;
-      if (code.isNotEmpty &&
-          widget.app.statusOf(v.nid).code.trim().toLowerCase() == code) {
-        return v;
-      }
+      if (v.phone == phone || v.phone2 == phone) return v;
     }
     return null;
   }
@@ -281,13 +279,19 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
       setState(() => _error = 'Enter the name');
       return;
     }
-    final same = _existing();
+    final owner = widget.app.codeOwner(_code.text);
+    if (owner != null) {
+      setState(() => _error = 'Staff code ${_code.text.trim()} already '
+          'belongs to ${owner.name}. Each code can be used once.');
+      return;
+    }
+    final same = _samePhone();
     if (same != null) {
       final ok = await confirmDialog(
         context,
         title: 'Already on the list?',
         body: '${same.name}${same.house.isEmpty ? '' : ' (${same.house})'} '
-            'has the same phone number or staff code. Add $name anyway?',
+            'has the same phone number. Add $name anyway?',
         ok: 'Add anyway',
       );
       if (!ok || !mounted) return;
@@ -389,49 +393,72 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
   }
 }
 
-/// Small dialog to set or change a staff code.
+/// Small dialog to set or change a staff code. A code that already belongs
+/// to someone else is refused.
 Future<void> editStaffCode(
     BuildContext context, AppState app, Voter voter, VoterStatus status) async {
   final ctrl = TextEditingController(text: status.code);
+  String? error;
   final result = await showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: Text('Staff code', style: txt(19, weight: FontWeight.w800)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(voter.name, style: txt(14, color: muted)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctrl,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            style: txt(16),
-            decoration:
-                field(label: 'Staff code', icon: Icons.badge_outlined),
-            onSubmitted: (v) => Navigator.of(ctx).pop(v),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) {
+        void submit() {
+          final code = ctrl.text.trim();
+          final owner = app.codeOwner(code, except: voter.nid);
+          if (owner != null) {
+            setLocal(() => error = 'Already belongs to ${owner.name}'
+                '${owner.house.isEmpty ? '' : ' (${owner.house})'}. '
+                'Each code can be used once.');
+            return;
+          }
+          Navigator.of(ctx).pop(code);
+        }
+
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: Text('Staff code', style: txt(19, weight: FontWeight.w800)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(voter.name, style: txt(14, color: muted)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                textCapitalization: TextCapitalization.characters,
+                style: txt(16),
+                decoration:
+                    field(label: 'Staff code', icon: Icons.badge_outlined),
+                onChanged: (_) {
+                  if (error != null) setLocal(() => error = null);
+                },
+                onSubmitted: (_) => submit(),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 10),
+                Text(error!, style: txt(13, color: coral, height: 1.35)),
+              ],
+            ],
           ),
-        ],
-      ),
-      actions: [
-        if (status.hasCode)
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(''),
-            child: Text('Clear', style: txt(14, color: coral)),
-          ),
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-          child: const Text('Save'),
-        ),
-      ],
+          actions: [
+            if (status.hasCode)
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(''),
+                child: Text('Clear', style: txt(14, color: coral)),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(onPressed: submit, child: const Text('Save')),
+          ],
+        );
+      },
     ),
   );
   if (result == null || !context.mounted) return;
@@ -1115,7 +1142,12 @@ class _CodeLine extends StatelessWidget {
                     children: [
                       Text(s.code,
                           style: txt(15, weight: FontWeight.w800, color: ink)),
-                      if (s.codeBy != null)
+                      if (app.codeOwner(s.code, except: voter.nid)
+                          case final other?)
+                        Text('Also given to ${other.name}. Fix one of them.',
+                            style: txt(11.5,
+                                weight: FontWeight.w700, color: coral))
+                      else if (s.codeBy != null)
                         Text('Staff code, added by ${s.codeBy}',
                             style: txt(11.5, color: muted)),
                     ],

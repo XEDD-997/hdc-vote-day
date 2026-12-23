@@ -134,6 +134,18 @@ class AppState extends ChangeNotifier {
 
   VoterStatus statusOf(String nid) => status[nid] ?? VoterStatus.empty;
 
+  /// Who already has this staff code (case and spaces ignored), other than
+  /// [except]. Staff codes must belong to one person only.
+  Voter? codeOwner(String code, {String? except}) {
+    final c = code.trim().toLowerCase();
+    if (c.isEmpty) return null;
+    for (final v in _active) {
+      if (v.nid == except) continue;
+      if (statusOf(v.nid).code.trim().toLowerCase() == c) return v;
+    }
+    return null;
+  }
+
   List<String> get boxes {
     final set = <String>{};
     for (final v in _active) {
