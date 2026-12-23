@@ -20,7 +20,10 @@ class AdminScreen extends StatelessWidget {
   Widget _body(BuildContext context) {
     final repo = app.repo;
     final myKey = emailKey(repo.userEmail);
-    final requests = app.requests.entries.toList()
+    // People who already have access never show as waiting.
+    final requests = app.requests.entries
+        .where((r) => !app.allowed.containsKey(r.key))
+        .toList()
       ..sort((a, b) => (a.value.at ?? 0).compareTo(b.value.at ?? 0));
     final team = app.allowed.entries.toList()
       ..sort((a, b) {

@@ -89,9 +89,14 @@ class _AccessGateState extends State<AccessGate> {
   }
 }
 
-Future<void> sendAccessRequest(User user, {String? name}) {
+/// Asks an admin for access. Skipped when this email already has access, so
+/// an admin never sees (and can't accidentally "approve") themselves.
+Future<void> sendAccessRequest(User user, {String? name}) async {
   final email = user.email ?? '';
-  return FirebaseDatabase.instance.ref('requests/${emailKey(email)}').set({
+  final key = emailKey(email);
+  final role = await FirebaseDatabase.instance.ref('allowed/$key').get();
+  if (role.value != null) return;
+  await FirebaseDatabase.instance.ref('requests/$key').set({
     'email': email,
     'name': name ?? user.displayName ?? '',
     'at': ServerValue.timestamp,
