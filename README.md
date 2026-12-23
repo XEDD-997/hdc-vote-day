@@ -75,7 +75,13 @@ Use the new Gmail made for this team.
    uploader skips `.github`: create
    `.github/workflows/publish-web.yml` with **Add file → Create new file** and
    paste its contents.
-2. **Settings → Secrets and variables → Actions → New repository secret**:
+2. Put the project's web settings (`apiKey`, `appId`, `messagingSenderId`,
+   `projectId`, `databaseURL`) in the `env:` block at the top of
+   `.github/workflows/publish-web.yml`. They are not private: they are part
+   of the published web app, and the database rules protect the data. Then
+   add one secret, **Settings → Secrets and variables → Actions → New
+   repository secret**: `FIREBASE_SERVICE_ACCOUNT` = the whole downloaded
+   JSON file. (Secrets with the names below override the `env:` values.)
 
    | Secret                     | Value |
    |----------------------------|-------|

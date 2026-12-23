@@ -11,16 +11,20 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      # Firebase web settings. Not private: they are part of the published web
+      # app; the database rules decide who can read or change anything.
+      # A GitHub secret with the same name overrides these.
+      FB_API_KEY: ${{ secrets.FB_API_KEY || 'AIzaSyBD9-la6kIwTwmwiF5Rk7lYm7Uh_HdeOQo' }}
+      FB_WEB_APP_ID: ${{ secrets.FB_WEB_APP_ID || '1:420166719576:web:bbc9cc91fbb444d25f122d' }}
+      FB_SENDER_ID: ${{ secrets.FB_SENDER_ID || '420166719576' }}
+      FB_PROJECT_ID: ${{ secrets.FB_PROJECT_ID || 'club-hdc-election-2026' }}
+      FB_DB_URL: ${{ secrets.FB_DB_URL || 'https://club-hdc-election-2026-default-rtdb.asia-southeast1.firebasedatabase.app' }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Check the Firebase settings are in place
         env:
-          FB_API_KEY: ${{ secrets.FB_API_KEY }}
-          FB_WEB_APP_ID: ${{ secrets.FB_WEB_APP_ID }}
-          FB_SENDER_ID: ${{ secrets.FB_SENDER_ID }}
-          FB_PROJECT_ID: ${{ secrets.FB_PROJECT_ID }}
-          FB_DB_URL: ${{ secrets.FB_DB_URL }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           missing=""
@@ -57,12 +61,6 @@ jobs:
         run: dart run flutter_launcher_icons
 
       - name: Build the web app
-        env:
-          FB_API_KEY: ${{ secrets.FB_API_KEY }}
-          FB_WEB_APP_ID: ${{ secrets.FB_WEB_APP_ID }}
-          FB_SENDER_ID: ${{ secrets.FB_SENDER_ID }}
-          FB_PROJECT_ID: ${{ secrets.FB_PROJECT_ID }}
-          FB_DB_URL: ${{ secrets.FB_DB_URL }}
         run: |
           flutter build web --release \
             --dart-define=FB_API_KEY="$FB_API_KEY" \
@@ -79,13 +77,11 @@ jobs:
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ secrets.FB_PROJECT_ID }}
+          projectId: ${{ env.FB_PROJECT_ID }}
           channelId: live
 
       - name: Show the link
         if: env.PUBLISH == 'true'
-        env:
-          FB_PROJECT_ID: ${{ secrets.FB_PROJECT_ID }}
         run: |
           echo "### Club HDC Vote is live" >> "$GITHUB_STEP_SUMMARY"
           echo "https://$FB_PROJECT_ID.web.app" >> "$GITHUB_STEP_SUMMARY"
