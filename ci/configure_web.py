@@ -4,7 +4,7 @@ import json
 import pathlib
 import re
 
-APP_NAME = "HDC Vote Day"
+APP_NAME = "Club HDC Vote"
 YELLOW = "#0A6755"  # page background (HDC teal)
 BLUE = "#FFFFFF"  # loading text
 
@@ -46,7 +46,7 @@ if 'name="theme-color"' not in html:
     html = html.replace("</head>", extra_head + "</head>", 1)
 
 boot = """
-  <div id="boot"><img src="icons/Icon-192.png" alt=""><div>Opening HDC Vote Day</div></div>
+  <div id="boot"><img src="icons/Icon-192.png" alt=""><div>Opening Club HDC Vote</div></div>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var b = document.getElementById('boot'); if (b) b.remove();

@@ -1,4 +1,4 @@
-# HDC Vote Day
+# Club HDC Vote
 
 Web app for the Club HDC Election 2026. Everyone on the team opens the same
 private link on any phone (Android or iPhone) and adds it to the Home Screen.
@@ -55,7 +55,7 @@ Use the new Gmail made for this team.
 6. **Hosting and serverless → Hosting → Get started** → **Next** through the
    steps → **Continue to console**.
 7. ⚙️ **Project settings → General → Your apps → Add app → Web (`</>`)** →
-   nickname `HDC Vote Day` → leave "Firebase Hosting" unticked → **Register
+   nickname `Club HDC Vote` → leave "Firebase Hosting" unticked → **Register
    app**. Keep the `firebaseConfig` values it shows.
 
 ## 2. Create the deploy key
@@ -86,7 +86,7 @@ Use the new Gmail made for this team.
    | `FB_WEB_APP_ID`            | `appId` (contains `:web:`) |
    | `FIREBASE_SERVICE_ACCOUNT` | the whole downloaded JSON file |
 
-3. **Actions → Publish HDC Vote Day web app → Run workflow** (about 6–8
+3. **Actions → Publish Club HDC Vote web app → Run workflow** (about 6–8
    minutes). The run's summary shows the link. Every later change to the
    repository publishes again by itself.
 

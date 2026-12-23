@@ -1,4 +1,4 @@
-name: Publish HDC Vote Day web app
+name: Publish Club HDC Vote web app
 
 on:
   push:
@@ -87,5 +87,5 @@ jobs:
         env:
           FB_PROJECT_ID: ${{ secrets.FB_PROJECT_ID }}
         run: |
-          echo "### HDC Vote Day is live" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Club HDC Vote is live" >> "$GITHUB_STEP_SUMMARY"
           echo "https://$FB_PROJECT_ID.web.app" >> "$GITHUB_STEP_SUMMARY"

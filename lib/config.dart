@@ -11,7 +11,7 @@ class AppConfig {
   static const projectId = String.fromEnvironment('FB_PROJECT_ID');
   static const dbUrl = String.fromEnvironment('FB_DB_URL');
 
-  static const appName = 'HDC Vote Day';
+  static const appName = 'Club HDC Vote';
   static const listTitle = String.fromEnvironment(
     'LIST_TITLE',
     defaultValue: 'Club HDC Election 2026',
