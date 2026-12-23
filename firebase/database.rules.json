@@ -35,10 +35,18 @@
       ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'admin'"
     },
 
+    "added": {
+      ".read": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      "$nid": {
+        ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+        ".validate": "newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 120"
+      }
+    },
+
     "status": {
       ".read": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
       "$nid": {
-        ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists() && root.child('voters').child($nid).exists()"
+        ".write": "auth != null && root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).exists() && (root.child('voters').child($nid).exists() || root.child('added').child($nid).exists())"
       }
     }
   }

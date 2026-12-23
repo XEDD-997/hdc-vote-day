@@ -86,8 +86,6 @@ class DemoRepo implements Repo {
           arrived: i % 4 == 0,
           arrivedAt: i % 4 == 0 ? now - (i * 9 + 15) * 60000 : null,
           arrivedBy: i % 4 == 0 ? 'demo' : null,
-          request: i == 4 ? 'Needs wheelchair transport' : '',
-          remarks: i == 7 ? 'Call after 2pm' : '',
         );
       }
     }
@@ -97,6 +95,7 @@ class DemoRepo implements Repo {
   final Map<String, VoterStatus> _status = {};
   final Map<String, Uint8List> _photos = {};
   ListMeta _meta = const ListMeta(source: 'demo', count: 24, version: 1);
+  final Map<String, Voter> _added = {};
   final Map<String, String> _allowed = {'demo@example,com': 'admin'};
   final List<void Function()> _listeners = [];
 
@@ -155,8 +154,7 @@ class DemoRepo implements Repo {
     bool? voted,
     String? callResult,
     bool clearCalls = false,
-    String? remarks,
-    String? request,
+    String? code,
   }) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final p = pledged ?? s.pledged;
@@ -181,9 +179,8 @@ class DemoRepo implements Repo {
       callAt: clearCalls ? null : (logCall ? now : s.callAt),
       callBy: clearCalls ? null : (logCall ? userLabel : s.callBy),
       callResult: clearCalls ? null : (callResult ?? s.callResult),
-      remarks: remarks ?? s.remarks,
-      request: request ?? s.request,
-      notesBy: (remarks != null || request != null) ? userLabel : s.notesBy,
+      code: code ?? s.code,
+      codeBy: code == null ? s.codeBy : (code.isEmpty ? null : userLabel),
     );
   }
 
@@ -221,9 +218,45 @@ class DemoRepo implements Repo {
   }
 
   @override
-  Future<void> saveNotes(String nid, String remarks, String request) async {
-    _status[nid] =
-        _copy(_get(nid), remarks: remarks.trim(), request: request.trim());
+  Stream<Map<String, Voter>> addedStaff() =>
+      _watch(() => Map<String, Voter>.of(_added));
+
+  @override
+  Future<void> setCode(String nid, String code) async {
+    _status[nid] = _copy(_get(nid), code: code.trim());
+    _changed();
+  }
+
+  @override
+  Future<String> addStaff({
+    required String name,
+    String designation = '',
+    String phone = '',
+    String code = '',
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final key = 'demo-$now';
+    _added[key] = Voter(
+      nid: key,
+      no: 0,
+      name: name.trim(),
+      house: designation.trim(),
+      phone: phone.trim(),
+      address: '',
+      box: '',
+      addedBy: userLabel,
+      addedByEmail: userEmail,
+      addedAt: now,
+    );
+    if (code.trim().isNotEmpty) _status[key] = _copy(_get(key), code: code.trim());
+    _changed();
+    return key;
+  }
+
+  @override
+  Future<void> removeStaff(String nid) async {
+    _added.remove(nid);
+    _status.remove(nid);
     _changed();
   }
 

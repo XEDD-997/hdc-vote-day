@@ -80,22 +80,6 @@ class DashboardScreen extends StatelessWidget {
               onTap: () => app.openList(ListFilter.notCalled),
             ),
             _ActionRow(
-              icon: Icons.priority_high_rounded,
-              color: coral,
-              label: 'Special requests',
-              hint: 'Transport, wheelchair and similar',
-              count: s.requests,
-              onTap: () => app.openList(ListFilter.notes),
-            ),
-            _ActionRow(
-              icon: Icons.person_add_alt_1_rounded,
-              color: arrivedBlue,
-              label: 'Walk-ins',
-              hint: 'Arrived without a pledge',
-              count: s.walkIns,
-              onTap: () => app.openList(ListFilter.arrivedNoPledge),
-            ),
-            _ActionRow(
               icon: Icons.help_outline_rounded,
               color: muted,
               label: 'Undecided',

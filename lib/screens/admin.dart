@@ -200,8 +200,8 @@ class AdminScreen extends StatelessWidget {
               leading: const Icon(Icons.restart_alt_rounded, color: coral),
               title: const Text('Clear practice arrivals and votes'),
               subtitle: const Text(
-                  'Removes every Arrived and Voted mark. Pledges, remarks and '
-                  'special requests stay.'),
+                  'Removes every Arrived and Voted mark. Pledges, calls and '
+                  'staff codes stay.'),
               onTap: () async {
                 final ok = await confirmDialog(
                   context,

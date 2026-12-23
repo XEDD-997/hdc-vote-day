@@ -10,6 +10,9 @@ abstract class Repo {
   String get userEmail;
 
   Stream<Map<String, Voter>> voters();
+
+  /// People added on the app by team members.
+  Stream<Map<String, Voter>> addedStaff();
   Stream<Map<String, VoterStatus>> statuses();
   Stream<Map<String, Uint8List>> photos();
   Stream<ListMeta> meta();
@@ -25,7 +28,20 @@ abstract class Repo {
 
   /// Marking voted for someone not yet marked arrived marks both.
   Future<void> setVoted(String nid, bool value, {bool markArrived = false});
-  Future<void> saveNotes(String nid, String remarks, String request);
+
+  /// Any team member can set or clear a staff code.
+  Future<void> setCode(String nid, String code);
+
+  /// Adds someone who is not on the uploaded list. Returns their key.
+  Future<String> addStaff({
+    required String name,
+    String designation = '',
+    String phone = '',
+    String code = '',
+  });
+
+  /// Removes someone added on the app, with their marks.
+  Future<void> removeStaff(String nid);
 
   // Admin only
   Stream<Map<String, String>> allowed();

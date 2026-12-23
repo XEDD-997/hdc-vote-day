@@ -16,6 +16,11 @@ class AppState extends ChangeNotifier {
       votersLoaded = true;
       notifyListeners();
     }, onError: _onError));
+    _subs.add(repo.addedStaff().listen((a) {
+      added = a;
+      _rebuildActive();
+      notifyListeners();
+    }, onError: (_) {}));
     _subs.add(repo.statuses().listen((s) {
       status = s;
       notifyListeners();
@@ -41,6 +46,10 @@ class AppState extends ChangeNotifier {
   bool _isAdmin;
 
   Map<String, Voter> voters = {};
+
+  /// People team members added on the app, kept apart from the uploaded list
+  /// so a new upload never removes them.
+  Map<String, Voter> added = {};
   Map<String, VoterStatus> status = {};
   Map<String, Uint8List> photos = {};
   ListMeta meta = const ListMeta();
@@ -118,7 +127,9 @@ class AppState extends ChangeNotifier {
   void _rebuildActive() {
     final list = voters.values.where((v) => !v.archived).toList()
       ..sort((a, b) => a.no.compareTo(b.no));
-    _active = list;
+    final extra = added.values.toList()
+      ..sort((a, b) => (a.addedAt ?? 0).compareTo(b.addedAt ?? 0));
+    _active = [...list, ...extra];
   }
 
   VoterStatus statusOf(String nid) => status[nid] ?? VoterStatus.empty;
@@ -186,9 +197,6 @@ class Stats {
   int pledgedArrived = 0;
   int pledgedVoted = 0;
   int arrivedNotVoted = 0;
-  int walkIns = 0;
-  int notes = 0;
-  int requests = 0;
   final Map<String, BoxStats> byBox = {};
   final Map<int, int> arrivalsByHour = {};
   final Map<int, int> votesByHour = {};
@@ -236,7 +244,6 @@ class Stats {
         s.arrived++;
         b.arrived++;
         if (st.pledged) s.pledgedArrived++;
-        if (!st.pledged) s.walkIns++;
         if (!st.voted) s.arrivedNotVoted++;
         final at = st.arrivedAt ?? st.votedAt;
         if (at != null) {
@@ -255,8 +262,6 @@ class Stats {
           events.add(Activity(v, st, ActivityKind.voted, st.votedAt!));
         }
       }
-      if (st.hasNotes) s.notes++;
-      if (st.hasRequest) s.requests++;
     }
     events.sort((a, b) => b.at.compareTo(a.at));
     s.recent.addAll(events.take(10));

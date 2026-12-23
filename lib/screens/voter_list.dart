@@ -39,6 +39,25 @@ class _VoterListScreenState extends State<VoterListScreen> {
     );
   }
 
+  Future<void> _addStaff(BuildContext context) async {
+    final q = _query.trim();
+    // Prefill from the search: digits go to phone, anything else to name.
+    final isNumber = RegExp(r'^\d{7}$').hasMatch(q);
+    final key = await showAddStaff(
+      context,
+      widget.app,
+      name: isNumber ? '' : q,
+      phone: isNumber ? q : '',
+    );
+    if (key == null || !mounted) return;
+    _search.clear();
+    setState(() {
+      _query = '';
+      _expanded = key;
+    });
+    widget.app.filter.value = ListFilter.added;
+  }
+
   Widget _buildBody(BuildContext context) {
     final app = widget.app;
     final boxes = app.boxes;
@@ -59,7 +78,10 @@ class _VoterListScreenState extends State<VoterListScreen> {
       counts[f] = n;
     }
     final list = inBox
-        .where((v) => filter.test(v, app.statusOf(v.nid)) && v.matches(q))
+        .where((v) {
+          final st = app.statusOf(v.nid);
+          return filter.test(v, st) && v.matches(q, st.code);
+        })
         .toList();
 
     return Column(
@@ -71,7 +93,7 @@ class _VoterListScreenState extends State<VoterListScreen> {
             textInputAction: TextInputAction.search,
             style: txt(15.5),
             decoration: field(
-              hint: 'Search name, ID card, house or phone',
+              hint: 'Search name, staff code, designation or phone',
               icon: Icons.search_rounded,
               suffix: _query.isEmpty
                   ? null
@@ -117,6 +139,8 @@ class _VoterListScreenState extends State<VoterListScreen> {
                 style: txt(13.5, weight: FontWeight.w700, color: muted),
               ),
               const SizedBox(width: 12),
+              if (boxes.isEmpty) const Spacer(),
+              if (boxes.isNotEmpty)
               Expanded(
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String?>(
@@ -145,15 +169,32 @@ class _VoterListScreenState extends State<VoterListScreen> {
                   ),
                 ),
               ),
+              TextButton.icon(
+                onPressed: () => _addStaff(context),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+                label: Text('Add staff',
+                    style: txt(13.5, weight: FontWeight.w700, color: brand)),
+              ),
             ],
           ),
         ),
         Expanded(
           child: list.isEmpty
-              ? const EmptyMessage(
-                  icon: Icons.person_search_rounded,
-                  title: 'No one here',
-                  body: 'Try another filter or clear the search.',
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const EmptyMessage(
+                      icon: Icons.person_search_rounded,
+                      title: 'No one here',
+                      body: 'Try another filter or clear the search. '
+                          'Not on the list? Add them as new staff.',
+                    ),
+                    FilledButton.icon(
+                      onPressed: () => _addStaff(context),
+                      icon: const Icon(Icons.person_add_alt_1_rounded),
+                      label: const Text('Add new staff'),
+                    ),
+                  ],
                 )
               : ListView.builder(
                   keyboardDismissBehavior:
@@ -179,6 +220,223 @@ class _VoterListScreenState extends State<VoterListScreen> {
       ],
     );
   }
+}
+
+
+/// Form for adding someone who is not on the uploaded list. Any team member
+/// can use it. Returns the new person's key, or null if cancelled.
+Future<String?> showAddStaff(BuildContext context, AppState app,
+    {String name = '', String phone = ''}) {
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => _AddStaffDialog(app: app, name: name, phone: phone),
+  );
+}
+
+class _AddStaffDialog extends StatefulWidget {
+  const _AddStaffDialog(
+      {required this.app, required this.name, required this.phone});
+  final AppState app;
+  final String name;
+  final String phone;
+
+  @override
+  State<_AddStaffDialog> createState() => _AddStaffDialogState();
+}
+
+class _AddStaffDialogState extends State<_AddStaffDialog> {
+  late final _name = TextEditingController(text: widget.name);
+  final _desg = TextEditingController();
+  late final _phone = TextEditingController(text: widget.phone);
+  final _code = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _desg.dispose();
+    _phone.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  /// Someone already on the app with this phone number or staff code.
+  Voter? _existing() {
+    final phone = _phone.text.trim();
+    final code = _code.text.trim().toLowerCase();
+    for (final v in widget.app.active) {
+      if (phone.isNotEmpty && (v.phone == phone || v.phone2 == phone)) return v;
+      if (code.isNotEmpty &&
+          widget.app.statusOf(v.nid).code.trim().toLowerCase() == code) {
+        return v;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Enter the name');
+      return;
+    }
+    final same = _existing();
+    if (same != null) {
+      final ok = await confirmDialog(
+        context,
+        title: 'Already on the list?',
+        body: '${same.name}${same.house.isEmpty ? '' : ' (${same.house})'} '
+            'has the same phone number or staff code. Add $name anyway?',
+        ok: 'Add anyway',
+      );
+      if (!ok || !mounted) return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final key = await widget.app.repo.addStaff(
+        name: name,
+        designation: _desg.text,
+        phone: _phone.text,
+        code: _code.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$name added')));
+      Navigator.of(context).pop(key);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e.toString().contains('permission')
+            ? 'Not allowed yet. The admin needs to update the database rules '
+                'for adding staff.'
+            : 'Not saved: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text('Add new staff', style: txt(19, weight: FontWeight.w800)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('For someone who is not on the list. Everyone on the team '
+                'sees them right away.',
+                style: txt(13.5, color: muted, height: 1.4)),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _name,
+              autofocus: widget.name.isEmpty,
+              textCapitalization: TextCapitalization.words,
+              style: txt(15),
+              decoration:
+                  field(label: 'Name', icon: Icons.person_outline_rounded),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _desg,
+              textCapitalization: TextCapitalization.words,
+              style: txt(15),
+              decoration: field(
+                  label: 'Designation (optional)',
+                  icon: Icons.work_outline_rounded),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              style: txt(15),
+              decoration: field(
+                  label: 'Phone (optional)', icon: Icons.phone_outlined),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _code,
+              textCapitalization: TextCapitalization.characters,
+              style: txt(15),
+              decoration: field(
+                  label: 'Staff code (optional)', icon: Icons.badge_outlined),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: txt(13, color: coral, height: 1.35)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'Adding…' : 'Add'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Small dialog to set or change a staff code.
+Future<void> editStaffCode(
+    BuildContext context, AppState app, Voter voter, VoterStatus status) async {
+  final ctrl = TextEditingController(text: status.code);
+  final result = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text('Staff code', style: txt(19, weight: FontWeight.w800)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(voter.name, style: txt(14, color: muted)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            style: txt(16),
+            decoration:
+                field(label: 'Staff code', icon: Icons.badge_outlined),
+            onSubmitted: (v) => Navigator.of(ctx).pop(v),
+          ),
+        ],
+      ),
+      actions: [
+        if (status.hasCode)
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(''),
+            child: Text('Clear', style: txt(14, color: coral)),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+          child: const Text('Save'),
+        ),
+      ],
+    ),
+  );
+  if (result == null || !context.mounted) return;
+  if (result.trim() == status.code.trim()) return;
+  runAction(context, app.repo.setCode(voter.nid, result));
 }
 
 class _FilterPill extends StatelessWidget {
@@ -339,33 +597,42 @@ class VoterTile extends StatelessWidget {
                                         spacing: -0.2),
                                   ),
                                 ),
-                                if (s.hasRequest)
-                                  const _Indicator(
-                                    icon: Icons.priority_high_rounded,
-                                    color: coral,
-                                    bg: coralSoft,
-                                    tooltip: 'Has a special request',
-                                  ),
-                                if (s.hasRemarks)
-                                  const _Indicator(
-                                    icon: Icons.sticky_note_2_rounded,
+                                if (voter.isAdded)
+                                  _Indicator(
+                                    icon: Icons.person_add_alt_1_rounded,
                                     color: violet,
                                     bg: violetSoft,
-                                    tooltip: 'Has a remark',
+                                    tooltip: 'Added on the app by '
+                                        '${voter.addedBy}',
                                   ),
                               ],
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              voter.house,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: txt(13.5, color: muted),
-                            ),
+                            if (voter.house.isNotEmpty)
+                              Text(
+                                voter.house,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: txt(13.5, color: muted),
+                              ),
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                if (voter.hasIdCard) ...[
+                                if (s.hasCode) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: brandSoft,
+                                      borderRadius: BorderRadius.circular(7),
+                                    ),
+                                    child: Text(s.code,
+                                        style: txt(12,
+                                            weight: FontWeight.w800,
+                                            color: brandDeep)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ] else if (voter.hasIdCard) ...[
                                   Text(voter.nid,
                                       style: txt(12.5,
                                           weight: FontWeight.w700,
@@ -547,6 +814,20 @@ class _Details extends StatelessWidget {
     if (ok && context.mounted) runAction(context, repo.setVoted(nid, false));
   }
 
+  Future<void> _remove(BuildContext context) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Remove ${voter.name}?',
+      body: 'This removes them from the app with their pledge, calls and '
+          'marks.',
+      ok: 'Remove',
+      danger: true,
+    );
+    if (ok && context.mounted) {
+      runAction(context, app.repo.removeStaff(voter.nid));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = status;
@@ -623,13 +904,31 @@ class _Details extends StatelessWidget {
           if (voter.address.isNotEmpty)
             _InfoLine(Icons.home_rounded, voter.address),
           if (voter.box.isNotEmpty) _InfoLine(Icons.inbox_rounded, voter.box),
-          const SizedBox(height: 14),
-          NotesEditor(
-            key: ValueKey('notes-${voter.nid}'),
-            status: s,
-            onSave: (r, q) =>
-                runAction(context, app.repo.saveNotes(voter.nid, r, q)),
-          ),
+          _CodeLine(app: app, voter: voter, status: s),
+          if (voter.isAdded) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(Icons.person_add_alt_1_rounded,
+                    size: 17, color: violet),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Added on the app by ${voter.addedBy}'
+                    '${voter.addedAt != null ? ', ${formatDateTime(voter.addedAt)}' : ''}',
+                    style: txt(12.5, color: muted),
+                  ),
+                ),
+                if (app.isAdmin ||
+                    voter.addedByEmail == app.repo.userEmail.toLowerCase())
+                  TextButton(
+                    onPressed: () => _remove(context),
+                    child: Text('Remove',
+                        style: txt(13, weight: FontWeight.w700, color: coral)),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -846,133 +1145,50 @@ class _InfoLine extends StatelessWidget {
   }
 }
 
-class NotesEditor extends StatefulWidget {
-  const NotesEditor({super.key, required this.status, required this.onSave});
+/// Staff code inside the open person, with a button to add or change it.
+class _CodeLine extends StatelessWidget {
+  const _CodeLine(
+      {required this.app, required this.voter, required this.status});
+  final AppState app;
+  final Voter voter;
   final VoterStatus status;
-  final void Function(String remarks, String request) onSave;
-
-  @override
-  State<NotesEditor> createState() => _NotesEditorState();
-}
-
-class _NotesEditorState extends State<NotesEditor> {
-  late final TextEditingController _remarks;
-  late final TextEditingController _request;
-  bool _dirty = false;
-  bool _syncing = false;
-  String? _savedRemarks;
-  String? _savedRequest;
-
-  @override
-  void initState() {
-    super.initState();
-    _remarks = TextEditingController(text: widget.status.remarks);
-    _request = TextEditingController(text: widget.status.request);
-    _remarks.addListener(_onChanged);
-    _request.addListener(_onChanged);
-  }
-
-  bool _differs() =>
-      _remarks.text.trim() != widget.status.remarks.trim() ||
-      _request.text.trim() != widget.status.request.trim();
-
-  void _onChanged() {
-    if (_syncing) return;
-    final d = _differs();
-    if (d != _dirty) setState(() => _dirty = d);
-  }
-
-  @override
-  void didUpdateWidget(covariant NotesEditor oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Wait for our own save to come back before syncing again.
-    if (_savedRemarks != null) {
-      final back = widget.status.remarks.trim() == _savedRemarks &&
-          widget.status.request.trim() == _savedRequest;
-      if (!back) return;
-      _savedRemarks = null;
-      _savedRequest = null;
-    }
-    // Someone else changed the notes: show their version unless this
-    // person is in the middle of typing.
-    if (!_dirty) {
-      _syncing = true;
-      if (_remarks.text != widget.status.remarks) {
-        _remarks.text = widget.status.remarks;
-      }
-      if (_request.text != widget.status.request) {
-        _request.text = widget.status.request;
-      }
-      _syncing = false;
-    }
-    _dirty = _differs();
-  }
-
-  @override
-  void dispose() {
-    _remarks.dispose();
-    _request.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    FocusScope.of(context).unfocus();
-    _savedRemarks = _remarks.text.trim();
-    _savedRequest = _request.text.trim();
-    widget.onSave(_remarks.text, _request.text);
-    setState(() => _dirty = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Notes saved'),
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: _remarks,
-          minLines: 1,
-          maxLines: 3,
-          style: txt(14.5),
-          textCapitalization: TextCapitalization.sentences,
-          decoration: field(
-              label: 'Remarks (optional)',
-              icon: Icons.sticky_note_2_outlined),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _request,
-          minLines: 1,
-          maxLines: 3,
-          style: txt(14.5),
-          textCapitalization: TextCapitalization.sentences,
-          decoration: field(
-            label: 'Special request (optional)',
-            hint: 'For example: needs transport or a wheelchair',
-            icon: Icons.priority_high_rounded,
+    final s = status;
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: line),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.badge_outlined, size: 19, color: muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: s.hasCode
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.code,
+                          style: txt(15, weight: FontWeight.w800, color: ink)),
+                      if (s.codeBy != null)
+                        Text('Staff code, added by ${s.codeBy}',
+                            style: txt(11.5, color: muted)),
+                    ],
+                  )
+                : Text('No staff code yet', style: txt(13.5, color: muted)),
           ),
-        ),
-        if (widget.status.notesBy != null && !_dirty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6, left: 4),
-            child: Text('Last edited by ${widget.status.notesBy}',
-                style: txt(12, color: muted)),
+          TextButton(
+            onPressed: () => editStaffCode(context, app, voter, s),
+            child: Text(s.hasCode ? 'Edit' : 'Add code',
+                style: txt(14, weight: FontWeight.w700, color: brand)),
           ),
-        if (_dirty)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: FilledButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.check_rounded),
-              label: const Text('Save notes'),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

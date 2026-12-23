@@ -14,7 +14,7 @@ Upload needs fb_config.json next to this script:
   {"apiKey": "...", "databaseURL": "https://....firebasedatabase.app"}
 and an admin account (email + password) in the app.
 
-Pledges, arrivals, remarks and special requests live in a separate part of the
+Pledges, calls, arrivals and staff codes live in a separate part of the
 database, so updating the list never touches them. People who drop off the
 list are archived (hidden), not deleted.
 """

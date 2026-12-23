@@ -40,6 +40,17 @@ class FirebaseRepo implements Repo {
       });
 
   @override
+  Stream<Map<String, Voter>> addedStaff() =>
+      _db.ref('added').onValue.map((event) {
+        final raw = asStringMap(event.snapshot.value);
+        final out = <String, Voter>{};
+        raw.forEach((nid, value) {
+          if (value is Map) out[nid] = Voter.fromMap(nid, value);
+        });
+        return out;
+      });
+
+  @override
   Stream<Map<String, VoterStatus>> statuses() =>
       _db.ref('status').onValue.map((event) {
         final raw = asStringMap(event.snapshot.value);
@@ -138,15 +149,41 @@ class FirebaseRepo implements Repo {
   }
 
   @override
-  Future<void> saveNotes(String nid, String remarks, String request) {
-    final r = remarks.trim();
-    final q = request.trim();
+  Future<void> setCode(String nid, String code) {
+    final c = code.trim();
     return _db.ref('status/$nid').update(<String, Object?>{
-      'remarks': r.isEmpty ? null : r,
-      'request': q.isEmpty ? null : q,
-      'notesBy': (r.isEmpty && q.isEmpty) ? null : userLabel,
+      'code': c.isEmpty ? null : c,
+      'codeBy': c.isEmpty ? null : userLabel,
     });
   }
+
+  @override
+  Future<String> addStaff({
+    required String name,
+    String designation = '',
+    String phone = '',
+    String code = '',
+  }) async {
+    final ref = _db.ref('added').push();
+    final key = ref.key!;
+    await ref.set(<String, Object?>{
+      'name': name.trim(),
+      if (designation.trim().isNotEmpty) 'house': designation.trim(),
+      if (phone.trim().isNotEmpty) 'phone': phone.trim(),
+      'addedBy': userLabel,
+      'addedByEmail': userEmail.toLowerCase(),
+      'addedAt': ServerValue.timestamp,
+    });
+    // The status rule needs the person to exist first, so this comes second.
+    if (code.trim().isNotEmpty) await setCode(key, code);
+    return key;
+  }
+
+  @override
+  Future<void> removeStaff(String nid) => _db.ref().update(<String, Object?>{
+        'status/$nid': null,
+        'added/$nid': null,
+      });
 
   @override
   Stream<Map<String, String>> allowed() =>

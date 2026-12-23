@@ -34,6 +34,9 @@ class Voter {
     required this.address,
     required this.box,
     this.archived = false,
+    this.addedBy,
+    this.addedByEmail,
+    this.addedAt,
   });
 
   final String nid;
@@ -46,6 +49,12 @@ class Voter {
   final String box;
   final bool archived;
 
+  /// Set for people a team member added on the app (not on the uploaded list).
+  final String? addedBy;
+  final String? addedByEmail;
+  final int? addedAt;
+  bool get isAdded => addedBy != null;
+
   factory Voter.fromMap(String nid, Map<dynamic, dynamic> m) => Voter(
         nid: nid,
         no: _int(m['no']),
@@ -56,6 +65,9 @@ class Voter {
         address: _s(m['address']),
         box: _s(m['box']),
         archived: m['archived'] == true,
+        addedBy: m['addedBy']?.toString(),
+        addedByEmail: m['addedByEmail']?.toString(),
+        addedAt: _intOrNull(m['addedAt']),
       );
 
   String get initials {
@@ -66,10 +78,11 @@ class Voter {
     return (parts.first[0] + parts.last[0]).toUpperCase();
   }
 
-  bool matches(String q) {
+  bool matches(String q, [String code = '']) {
     if (q.isEmpty) return true;
     final s = q.toLowerCase();
-    return name.toLowerCase().contains(s) ||
+    return code.toLowerCase().contains(s) ||
+        name.toLowerCase().contains(s) ||
         nid.toLowerCase().contains(s) ||
         house.toLowerCase().contains(s) ||
         phone.contains(s) ||
@@ -123,9 +136,8 @@ class VoterStatus {
     this.callAt,
     this.callBy,
     this.callResult,
-    this.remarks = '',
-    this.request = '',
-    this.notesBy,
+    this.code = '',
+    this.codeBy,
   });
 
   final bool pledged;
@@ -144,9 +156,9 @@ class VoterStatus {
   final int? callAt;
   final String? callBy;
   final String? callResult;
-  final String remarks;
-  final String request;
-  final String? notesBy;
+  /// Staff code, added by any team member.
+  final String code;
+  final String? codeBy;
 
   static const empty = VoterStatus();
 
@@ -167,18 +179,15 @@ class VoterStatus {
         callAt: _intOrNull(m['callAt']),
         callBy: m['callBy']?.toString(),
         callResult: m['callResult']?.toString(),
-        remarks: _s(m['remarks']),
-        request: _s(m['request']),
-        notesBy: m['notesBy']?.toString(),
+        code: _s(m['code']),
+        codeBy: m['codeBy']?.toString(),
       );
 
   Stance get stance =>
       pledged ? Stance.pledged : (opposed ? Stance.opposed : Stance.undecided);
   bool get called => callCount > 0;
   bool get reached => callResult == CallResult.reached;
-  bool get hasRemarks => remarks.trim().isNotEmpty;
-  bool get hasRequest => request.trim().isNotEmpty;
-  bool get hasNotes => hasRemarks || hasRequest;
+  bool get hasCode => code.trim().isNotEmpty;
 }
 
 class ListMeta {
@@ -237,8 +246,7 @@ enum ListFilter {
   voted('Voted'),
   pledgedNotVoted('Pledged, not voted'),
   notArrived('Not arrived'),
-  arrivedNoPledge('Walk-ins'),
-  notes('Remarks and requests');
+  added('Added on the app');
 
   const ListFilter(this.label);
   final String label;
@@ -269,10 +277,8 @@ enum ListFilter {
         return s.pledged && !s.voted;
       case ListFilter.notArrived:
         return !s.arrived && !s.voted;
-      case ListFilter.arrivedNoPledge:
-        return (s.arrived || s.voted) && !s.pledged;
-      case ListFilter.notes:
-        return s.hasNotes;
+      case ListFilter.added:
+        return v.isAdded;
     }
   }
 }
