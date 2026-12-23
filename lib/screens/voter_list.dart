@@ -365,12 +365,14 @@ class VoterTile extends StatelessWidget {
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                Text(voter.nid,
-                                    style: txt(12.5,
-                                        weight: FontWeight.w700,
-                                        color: ink)),
-                                if (voter.phone.isNotEmpty) ...[
+                                if (voter.hasIdCard) ...[
+                                  Text(voter.nid,
+                                      style: txt(12.5,
+                                          weight: FontWeight.w700,
+                                          color: ink)),
                                   const SizedBox(width: 10),
+                                ],
+                                if (voter.phone.isNotEmpty) ...[
                                   const Icon(Icons.phone_rounded,
                                       size: 13, color: faint),
                                   const SizedBox(width: 3),
@@ -618,7 +620,8 @@ class _Details extends StatelessWidget {
           const SizedBox(height: 12),
           _CallPanel(app: app, voter: voter, status: s),
           const SizedBox(height: 12),
-          _InfoLine(Icons.home_rounded, voter.address),
+          if (voter.address.isNotEmpty)
+            _InfoLine(Icons.home_rounded, voter.address),
           if (voter.box.isNotEmpty) _InfoLine(Icons.inbox_rounded, voter.box),
           const SizedBox(height: 14),
           NotesEditor(
@@ -690,6 +693,17 @@ class _CallPanel extends StatelessWidget {
               children: [
                 Text(voter.phone,
                     style: numStyle(16, color: ink, weight: FontWeight.w700)),
+                if (voter.phone2.isNotEmpty)
+                  InkWell(
+                    onTap: () => startCall(context, app, voter,
+                        number: voter.phone2),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text('Also ${voter.phone2}  ·  tap to call',
+                          style: txt(12.5,
+                              weight: FontWeight.w600, color: brand)),
+                    ),
+                  ),
                 const SizedBox(height: 3),
                 Text(
                   s.called

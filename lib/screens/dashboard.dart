@@ -106,8 +106,11 @@ class DashboardScreen extends StatelessWidget {
             ),
           ],
         ),
-        const SectionTitle('By box'),
-        _BoxList(stats: s),
+        // Only worth showing when the list has more than one box.
+        if (s.byBox.length > 1) ...[
+          const SectionTitle('By box'),
+          _BoxList(stats: s),
+        ],
         SectionTitle('Through the day',
             trailing: s.arrivalsByHour.isEmpty ? null : 'per hour'),
         _HourChart(stats: s),

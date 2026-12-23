@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Vote Day list manager.
 
-  extract  Read the voter-list PDF and write voters.json (details + photos).
+  extract  Read the list (PDF with photos, or an Excel staff list) and write
+           voters.json.
   upload   Compare voters.json with Firebase, show what changes, then apply.
 
 Usage:
@@ -28,7 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-FIELDS = ["no", "name", "house", "phone", "address", "box"]
+FIELDS = ["no", "name", "house", "phone", "phone2", "address", "box"]
 
 # Header words that start each column. Column positions are read from the
 # header row of every page, so different PDF layouts work as long as they
@@ -213,6 +214,112 @@ def extract(pdf_path, out_path):
     return voters, problems
 
 
+# ---------------------------------------------------------------- Excel lists
+
+# Header words recognised in an Excel list (case ignored).
+XLSX_HEADERS = {
+    "no": ("#", "no", "no.", "number", "column1", "sl", "s/n"),
+    "name": ("name", "full name", "staff name"),
+    "nid": ("national id", "id card", "id", "nid", "id no"),
+    "house": ("desg", "designation", "position", "job title", "title", "house"),
+    "phone": ("phone", "mobile", "contact", "phone number", "contact number"),
+    "address": ("address",),
+    "box": ("box", "department", "section", "division"),
+}
+
+
+def _slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:40]
+
+
+def extract_xlsx(path, out_path):
+    """Read a staff list from Excel: Name and Phone are required; designation,
+    ID card, department and a row number are used when present. Without ID
+    card numbers each person is keyed by their phone number, so a later list
+    still matches people even if the row order changes."""
+    try:
+        import openpyxl
+    except ImportError:
+        sys.exit("openpyxl is missing. Run:  pip install openpyxl")
+    ws = openpyxl.load_workbook(path, read_only=True, data_only=True).worksheets[0]
+    rows = list(ws.iter_rows(values_only=True))
+    if not rows:
+        sys.exit("The sheet is empty.")
+    head = [str(c or "").strip().lower() for c in rows[0]]
+    col = {}
+    for key, names in XLSX_HEADERS.items():
+        for i, h in enumerate(head):
+            if h in names and key not in col:
+                col[key] = i
+    if "name" not in col:
+        sys.exit(f"No Name column found. Headers seen: {rows[0]}")
+
+    def cell(r, key):
+        i = col.get(key)
+        if i is None or i >= len(r) or r[i] is None:
+            return ""
+        v = r[i]
+        if isinstance(v, float) and v.is_integer():
+            v = int(v)
+        return re.sub(r"\s+", " ", str(v)).strip()
+
+    people, problems = [], []
+    for n, r in enumerate(rows[1:], start=1):
+        name = cell(r, "name")
+        if not name:
+            continue
+        phones = [_phone(p) for p in re.split(r"[/,;]| or ", cell(r, "phone"))]
+        phones = [p for p in phones if p]
+        no = cell(r, "no")
+        people.append({
+            "no": int(no) if no.isdigit() else n,
+            "nid": cell(r, "nid").upper(),
+            "name": name,
+            "house": cell(r, "house"),
+            "phone": phones[0] if phones else "",
+            "phone2": phones[1] if len(phones) > 1 else "",
+            "address": cell(r, "address"),
+            "box": cell(r, "box"),
+            "photo": None,
+        })
+
+    # Keys: ID card when there is one, else the phone number (people who share
+    # a number get -1, -2 in name order), else the name.
+    by_phone = {}
+    for v in people:
+        if not v["nid"] and v["phone"]:
+            by_phone.setdefault(v["phone"], []).append(v)
+    for phone, group in by_phone.items():
+        group.sort(key=lambda v: v["name"].lower())
+        for i, v in enumerate(group, start=1):
+            v["nid"] = f"P{phone}" if len(group) == 1 else f"P{phone}-{i}"
+    for v in people:
+        if not v["nid"]:
+            v["nid"] = "N-" + _slug(v["name"])
+            problems.append(f"#{v['no']} {v['name']}: no phone, keyed by name")
+
+    seen = {}
+    for v in people:
+        if v["nid"] in seen:
+            problems.append(f"duplicate key {v['nid']} (#{seen[v['nid']]} and #{v['no']})")
+        seen[v["nid"]] = v["no"]
+
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump({"source": os.path.basename(path), "count": len(people),
+                   "voters": people}, f, ensure_ascii=False, indent=1)
+    shared = sum(len(g) for g in by_phone.values() if len(g) > 1)
+    print(f"Read {len(people)} people from {os.path.basename(path)} -> {out_path}")
+    print(f"  without phone: {sum(1 for v in people if not v['phone'])}")
+    print(f"  with a second number: {sum(1 for v in people if v['phone2'])}")
+    print(f"  sharing a number with someone else: {shared}")
+    print("  columns used: " + ", ".join(f"{k}={rows[0][i]}" for k, i in col.items()))
+    if problems:
+        print("PROBLEMS:")
+        for p in problems:
+            print("  - " + p)
+    return people, problems
+
+
 def _photo_b64(doc, xref, fitz):
     pix = fitz.Pixmap(doc, xref)
     if pix.alpha or pix.n > 3:
@@ -277,7 +384,7 @@ def plan_changes(new_list, remote_voters, remote_photos):
     for v in new_list:
         nid = v["nid"]
         new_ids.add(nid)
-        rec = {k: v[k] for k in FIELDS}
+        rec = {k: v.get(k, "") for k in FIELDS}
         rec["archived"] = False
         old = remote_voters.get(nid)
         if old is None:
@@ -375,7 +482,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    e = sub.add_parser("extract", help="PDF -> voters.json")
+    e = sub.add_parser("extract", help="PDF or Excel list -> voters.json")
     e.add_argument("pdf")
     e.add_argument("-o", "--out", default="voters.json")
     u = sub.add_parser("upload", help="voters.json -> Firebase")
@@ -384,7 +491,10 @@ def main():
     u.add_argument("--yes", action="store_true", help="skip the confirmation prompt")
     a = ap.parse_args()
     if a.cmd == "extract":
-        extract(a.pdf, a.out)
+        if a.pdf.lower().endswith((".xlsx", ".xlsm")):
+            extract_xlsx(a.pdf, a.out)
+        else:
+            extract(a.pdf, a.out)
     else:
         upload(a.json, force=a.force, assume_yes=a.yes)
 

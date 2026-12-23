@@ -30,6 +30,7 @@ class Voter {
     required this.name,
     required this.house,
     required this.phone,
+    this.phone2 = '',
     required this.address,
     required this.box,
     this.archived = false,
@@ -40,6 +41,7 @@ class Voter {
   final String name;
   final String house;
   final String phone;
+  final String phone2;
   final String address;
   final String box;
   final bool archived;
@@ -50,6 +52,7 @@ class Voter {
         name: _s(m['name']),
         house: _s(m['house']),
         phone: _s(m['phone']),
+        phone2: _s(m['phone2']),
         address: _s(m['address']),
         box: _s(m['box']),
         archived: m['archived'] == true,
@@ -70,8 +73,14 @@ class Voter {
         nid.toLowerCase().contains(s) ||
         house.toLowerCase().contains(s) ||
         phone.contains(s) ||
+        phone2.contains(s) ||
         '$no' == s;
   }
+
+  /// True when the key is a Maldivian ID card number (A123456). Lists
+  /// without ID cards use a key made from the phone number, which is not
+  /// shown.
+  bool get hasIdCard => RegExp(r'^[A-Z]\d{6}$').hasMatch(nid);
 }
 
 enum Stance { pledged, undecided, opposed }

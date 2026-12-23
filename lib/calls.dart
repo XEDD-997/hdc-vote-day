@@ -12,12 +12,13 @@ import 'widgets.dart';
 /// Opens the phone dialer. Nothing is logged yet: when the person comes back
 /// to the app, they are asked how the call went, so a dial that was
 /// cancelled is never counted.
-Future<void> startCall(BuildContext context, AppState app, Voter v) async {
+Future<void> startCall(BuildContext context, AppState app, Voter v,
+    {String? number}) async {
   final messenger = ScaffoldMessenger.of(context);
   app.beginCall(v.nid);
   var ok = false;
   try {
-    ok = await launchUrl(Uri.parse('tel:${v.phone}'));
+    ok = await launchUrl(Uri.parse('tel:${number ?? v.phone}'));
   } catch (_) {
     ok = false;
   }
